@@ -153,12 +153,15 @@ def parse_advancement(raw) -> set[int] | None:
     """Teams holding advancement slots, from v2 /{season}/advancement/{eventCode}.
 
     Documented shape: {"slots": int, "advancement": [{"team": int | null, ...}]}.
-    A null team is a skipped slot. None if nothing is listed yet.
+    A null team is a skipped slot. Teams with status ALREADY_ADVANCING (seen in
+    2025 data) are listed in order but pass their slot down, and declined slots
+    pass down too, so neither counts as advancing from this event.
     """
     if not isinstance(raw, dict):
         return None
     out = {r["team"] for r in raw.get("advancement") or []
-           if isinstance(r, dict) and r.get("team")}
+           if isinstance(r, dict) and r.get("team") and not r.get("declined")
+           and r.get("status") != "ALREADY_ADVANCING"}
     return out or None
 
 

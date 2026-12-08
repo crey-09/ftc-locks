@@ -72,3 +72,16 @@ class RegionTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class AdvancementParseTest(unittest.TestCase):
+    def test_already_advancing_and_declined_not_counted(self):
+        from ftclocks.adapt import parse_advancement, parse_slots
+        raw = {"slots": 2, "advancement": [
+            {"team": 1, "status": "ALREADY_ADVANCING", "declined": False},
+            {"team": 2, "status": "FIRST", "declined": False},
+            {"team": 3, "status": "FIRST", "declined": True},
+            {"team": 4, "status": "FIRST", "declined": False},
+            {"team": None, "status": None, "declined": False}]}
+        self.assertEqual(parse_advancement(raw), {2, 4})
+        self.assertEqual(parse_slots(raw), 2)
