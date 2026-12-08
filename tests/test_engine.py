@@ -62,6 +62,12 @@ class EngineTest(unittest.TestCase):
         self.assertEqual(res[1].status, ADVANCED)
         self.assertEqual(res[3].status, ELIMINATED)
 
+    def test_unknown_n_decides_nothing(self):
+        s = small_event(n_spots=None, selection_points={1: 20, 3: 20, 2: 19, 4: 19},
+                        alliances=[Alliance(1, [1, 3], 1), Alliance(2, [2, 4], 2)])
+        self.assertTrue(all(r.status == CONTENTION for r in evaluate(s).values()))
+        self.assertEqual(pool(s, s.n_spots), 0)
+
     def test_more_spots_than_contenders(self):
         s = small_event(n_spots=6)
         s.selection_points = None

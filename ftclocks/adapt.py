@@ -169,7 +169,7 @@ def event_state(e: Event, skip: dict, rankings_raw, qual_sched_raw, qual_results
                 rules: Rules) -> EventState:
     ranks = parse_rankings(rankings_raw)
     alliances, sel = parse_alliances(alliances_raw)
-    s = EventState(code=e.code, n_spots=e.n_spots or 0, teams=list(e.teams),
+    s = EventState(code=e.code, n_spots=e.n_spots, teams=list(e.teams),
                    num_alliances=len(alliances) or 4, skip=skip, qual_rank=ranks, rules=rules)
     s.quals_final = bool(alliances) or quals_done(qual_sched_raw, qual_results_raw)
     if alliances:

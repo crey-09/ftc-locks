@@ -61,7 +61,7 @@ class AwardGiven:
 @dataclass
 class EventState:
     code: str
-    n_spots: int
+    n_spots: int | None  # None until N is known: nothing is decided without it
     teams: list[int]
     num_alliances: int
     # team -> ALREADY_ADVANCED or NOT_ELIGIBLE. Every other team is a contender.
@@ -180,7 +180,7 @@ def bounds(s: EventState) -> dict[int, Bounds]:
 
 def pool(s: EventState, n: int) -> int:
     """Most points any n teams could still collect together at this event."""
-    if n <= 0:
+    if not n or n <= 0:
         return 0
     total = 0
     if not s.quals_final:
@@ -256,7 +256,7 @@ def evaluate(s: EventState) -> dict[int, TeamResult]:
             st = ADVANCED if t in s.official_advanced else ELIMINATED
             results[t] = TeamResult(t, st, b[t], 1.0 if st == ADVANCED else None)
             continue
-        if ph == PHASE_QUALS:
+        if ph == PHASE_QUALS or s.n_spots is None:
             results[t] = TeamResult(t, CONTENTION, b[t])
             continue
         locked, pct, need_sum, threats = lock_test(s, t, b, pool_n)
