@@ -15,9 +15,9 @@ python3 -m unittest -v                         # includes the brute-force safety
 ## Real data
 
 1. Get a free key at https://ftc-api.firstinspires.org.
-2. Locally: `FTC_API_USER=... FTC_API_KEY=... python3 -m ftclocks.build`
+2. Locally: put the username and key in `.env` (gitignored), then run `python3 -m ftclocks.build`
 3. On GitHub: add the secrets `FTC_API_USER` and `FTC_API_KEY`, and set Pages → Source to **GitHub Actions**.
-4. Fill in `config.json` → `n_spots` (event code → advancing spots) until an API source for N is confirmed. Events without N show no locks.
+4. N (advancing spots) comes from the API's `slots`. To override it, set `config.json` → `n_spots` (event code → spots). Events without N show no locks.
 
 To replay last season (the gate before going public), copy `config.json` with `"season": 2025`, fill in N per event, then run `python3 -m ftclocks.replay --config config.2025.json`. It exits 1 on any false lock or false elimination.
 
@@ -53,7 +53,7 @@ It follows the spec's lock test (sum of the N smallest needs > pool(N)) and elim
 | Later-round pick value | `points.py`, `adapt.py` | Round 2 picks count on from A+1 in alliance order |
 | Playoff format | `playoffs.py` | Double elimination; finals: first to 2 wins |
 | Awards ceremony done | `adapt.py` | Done once Inspire 1st is posted (it is announced last) |
-| v3 advancement response shape | `adapt.py` `parse_advancement` | Guessed; needs a real response |
+| Advancement list timing | `adapt.py` | Official list from v2 `/advancement/{event}` used only after the event's end date |
 | Out-of-region events count toward the 3? | `region.py` | Only events in the tracked region are known |
 
 ## Spec open questions → config
@@ -61,7 +61,7 @@ It follows the spec's lock test (sum of the N smallest needs > pool(N)) and elim
 | Question | Effect | Control |
 |---|---|---|
 | One judged award per team? | Tighter pool and ceilings | `rules.one_award_per_team` (default `false`, the safe choice) |
-| Is N in the API? | No N means no locks | `n_spots` in config until found |
+| Is N in the API? | Yes: `slots` in v2 `/{season}/advancement/{event}` | `n_spots` in config overrides it |
 | Alliance count and size by event size | Pre-selection pool | `rules.alliance_size`; alliance count is read from the API once posted, 4 before then |
 | Same-day events at two venues | Already-advanced skipping | Treated as unknown (not skipped) |
 

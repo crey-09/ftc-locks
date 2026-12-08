@@ -77,8 +77,9 @@ def main(argv=None) -> int:
         found = adapt.parse_teams(fetch_all_pages(client, f"{season}/teams", {"eventCode": e.code}))
         e.teams, _ = sorted(found), teams.update(found)
         if e.status == DONE:
-            e.advanced = sorted(adapt.parse_advancement(
-                fetch_advancement(client, season, e.code)) or [])
+            raw = fetch_advancement(client, season, e.code)
+            e.n_spots = e.n_spots or adapt.parse_slots(raw)
+            e.advanced = sorted(adapt.parse_advancement(raw) or [])
     state = season_state(events, teams, region)
     errors, checked = [], 0
     for e in events:

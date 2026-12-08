@@ -150,18 +150,23 @@ def alliance_award_captains(raw: dict) -> tuple[int | None, int | None]:
 
 
 def parse_advancement(raw) -> set[int] | None:
-    """VERIFY: shape of v3 /seasons/{cmpYear}/events/{event}/advancement/from is unknown."""
-    if not raw:
+    """Teams holding advancement slots, from v2 /{season}/advancement/{eventCode}.
+
+    Documented shape: {"slots": int, "advancement": [{"team": int | null, ...}]}.
+    A null team is a skipped slot. None if nothing is listed yet.
+    """
+    if not isinstance(raw, dict):
         return None
-    rows = raw if isinstance(raw, list) else (raw.get("advancement") or raw.get("teams") or [])
-    out = set()
-    for r in rows:
-        if not isinstance(r, dict):
-            continue
-        flag = r.get("advanced", r.get("isAdvancing", r.get("advancing")))
-        if flag and r.get("teamNumber"):
-            out.add(r["teamNumber"])
+    out = {r["team"] for r in raw.get("advancement") or []
+           if isinstance(r, dict) and r.get("team")}
     return out or None
+
+
+def parse_slots(raw) -> int | None:
+    """N (number of advancing teams) from the same v2 advancement response."""
+    if isinstance(raw, dict) and isinstance(raw.get("slots"), int) and raw["slots"] > 0:
+        return raw["slots"]
+    return None
 
 
 def event_state(e: Event, skip: dict, rankings_raw, qual_sched_raw, qual_results_raw,
@@ -182,7 +187,7 @@ def event_state(e: Event, skip: dict, rankings_raw, qual_sched_raw, qual_results
             a.place = places.get(a.number)
         s.alliances, s.selection_points = alliances, sel
     s.awards_given, s.awards_remaining, _ = parse_awards(awards_raw)
-    s.official_advanced = parse_advancement(advancement_raw)
+    s.official_advanced = parse_advancement(advancement_raw) if e.status == DONE else None
     if e.status == DONE and s.official_advanced is None and e.advanced:
         s.official_advanced = set(e.advanced)
     return s

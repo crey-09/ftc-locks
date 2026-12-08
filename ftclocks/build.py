@@ -8,12 +8,11 @@ from __future__ import annotations
 import argparse
 import json
 import sys
-import urllib.error
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
 from . import adapt
-from .api import BASE_V3, FTCClient, MissingKey
+from .api import FTCClient, MissingKey
 from .engine import Rules
 from .output import event_json, now_iso, team_json, write
 from .region import DONE, LIVE, UPCOMING, region_summary, season_state, skip_map
@@ -35,27 +34,9 @@ def fetch_all_pages(client: FTCClient, path: str, params: dict) -> list[dict]:
         page += 1
 
 
-_v3_refused = False
-
-
 def fetch_advancement(client: FTCClient, season: int, code: str):
-    """Official advancement from API v3, or None if v3 refuses this key.
-
-    v3 numbers seasons by Championship year (BIOBUZZ 2026 -> 2027). A 401/403 is
-    reported once and the build carries on without official results.
-    """
-    global _v3_refused
-    if _v3_refused:
-        return None
-    try:
-        return client.get(f"seasons/{season + 1}/events/{code}/advancement/from", base=BASE_V3)
-    except urllib.error.HTTPError as err:
-        if err.code in (401, 403):
-            _v3_refused = True
-            print(f"warning: API v3 refused this key ({err.code}); continuing without "
-                  "official advancement results.", file=sys.stderr)
-            return None
-        raise
+    """v2 event advancement: N ("slots") and, once posted, the teams that advanced."""
+    return client.get(f"{season}/advancement/{code}")
 
 
 def build(cfg: dict, out: Path, client: FTCClient, schedule: str | None = None,
@@ -80,8 +61,12 @@ def build(cfg: dict, out: Path, client: FTCClient, schedule: str | None = None,
         teams.update(found)
     adv_raw = {}
     for e in events:
-        if e.status != UPCOMING:
-            adv_raw[e.code] = fetch_advancement(client, season, e.code)
+        if not e.entry_level:
+            continue
+        adv_raw[e.code] = fetch_advancement(client, season, e.code)
+        if e.n_spots is None:  # config.json n_spots overrides the API
+            e.n_spots = adapt.parse_slots(adv_raw[e.code])
+        if e.status == DONE:
             e.advanced = sorted(adapt.parse_advancement(adv_raw[e.code]) or []) or None
 
     state = season_state(events, teams, region)
@@ -104,7 +89,8 @@ def build(cfg: dict, out: Path, client: FTCClient, schedule: str | None = None,
             adv_raw.get(e.code), rules)
         data = event_json(e, s, season, names)
         if not e.n_spots:
-            print(f"warning: no N for {e.code}; add it to config.json n_spots", file=sys.stderr)
+            print(f"warning: no N for {e.code} from the API; set it in config.json n_spots",
+                  file=sys.stderr)
         event_data[e.code] = data
         write(path, data)
 

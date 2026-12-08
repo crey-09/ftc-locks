@@ -15,16 +15,29 @@ import urllib.request
 from pathlib import Path
 
 BASE_V2 = "https://ftc-api.firstinspires.org/v2.0"
-BASE_V3 = "https://ftc-api.firstinspires.org/api/v3"
 
 
 class MissingKey(RuntimeError):
     pass
 
 
+def load_dotenv(path: str | Path = ".env") -> None:
+    """Read KEY=value lines from a local .env (gitignored) without overriding real env vars."""
+    p = Path(path)
+    if not p.exists():
+        return
+    for line in p.read_text().splitlines():
+        line = line.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        k, v = line.split("=", 1)
+        os.environ.setdefault(k.strip(), v.strip().strip('"').strip("'"))
+
+
 class FTCClient:
     def __init__(self, cache_dir: str | Path = ".cache/api", user: str | None = None,
                  key: str | None = None, timeout: int = 30):
+        load_dotenv()
         user = user or os.environ.get("FTC_API_USER")
         key = key or os.environ.get("FTC_API_KEY")
         if not user or not key:
