@@ -50,6 +50,13 @@ jobs:
           else
             echo "changed=true" >> "$GITHUB_OUTPUT"
           fi
+      - name: Keep raw API responses for debugging
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: api-responses
+          path: .cache/api
+          retention-days: 3
       - uses: actions/upload-pages-artifact@v3
         if: steps.build.outputs.changed == 'true'
         with:
