@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>FTC Locks</title>
+  <meta name="description" content="Unofficial live advancement locks for FTC events.">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="top">
+    <a class="brand" href="#/">FTC Locks</a>
+    <form id="team-search" class="search" role="search">
+      <label for="team-q" class="sr">Team number</label>
+      <input id="team-q" inputmode="numeric" pattern="[0-9]*" placeholder="Team #" autocomplete="off">
+      <button type="submit">Go</button>
+    </form>
+  </header>
+  <div id="banner" class="banner" hidden></div>
+  <main id="app" aria-live="polite"><p class="muted">Loading…</p></main>
+  <footer class="foot">
+    <p><strong>Unofficial.</strong> FTC-Events is the source of truth for advancement.
+      Data from the <a href="https://ftc-api.firstinspires.org">FIRST Tech Challenge Events API</a>.</p>
+    <p id="updated" class="muted"></p>
+  </footer>
+  <script src="app.js"></script>
+</body>
+</html>

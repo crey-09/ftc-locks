@@ -1,0 +1,10 @@
+{
+  "season": 2026,
+  "region": "USIN",
+  "region_name": "Indiana",
+  "n_spots": {},
+  "rules": {
+    "one_award_per_team": false,
+    "alliance_size": 2
+  }
+}

@@ -1,0 +1,67 @@
+name: Update data and deploy
+
+on:
+  schedule:
+    - cron: "*/5 * * * *"   # live refresh; the build exits early unless a region event is live
+    - cron: "0 11 * * *"    # daily full rebuild
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: update
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    outputs:
+      changed: ${{ steps.build.outputs.changed }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Tests (brute-force lock safety)
+        run: python -m unittest -v
+      - name: Restore API cache and last data
+        uses: actions/cache@v4
+        with:
+          path: |
+            .cache/api
+            site/data
+          key: data-${{ github.run_id }}
+          restore-keys: data-
+      - name: Fetch and compute
+        id: build
+        env:
+          FTC_API_USER: ${{ secrets.FTC_API_USER }}
+          FTC_API_KEY: ${{ secrets.FTC_API_KEY }}
+        run: |
+          python -m ftclocks.build --schedule "${{ github.event.schedule }}" > build.log
+          cat build.log
+          if grep -q "skipping live run" build.log; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/upload-pages-artifact@v3
+        if: steps.build.outputs.changed == 'true'
+        with:
+          path: site
+
+  deploy:
+    needs: build
+    if: needs.build.outputs.changed == 'true'
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

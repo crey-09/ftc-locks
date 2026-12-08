@@ -1,0 +1,162 @@
+"""Raw FTC Events API JSON -> model.
+
+Every API field name the spec marks "confirm" is read in this file and nowhere
+else. All of them are VERIFY until checked against a live response.
+"""
+from __future__ import annotations
+
+from datetime import date
+
+from .engine import Alliance, AwardGiven, EventState, Rules
+from .playoffs import playoff_places
+from .points import (INSPIRE_POINTS, OTHER_AWARD_POINTS, OTHER_AWARDS, default_awards)
+from .region import DONE, LIVE, UPCOMING, Event
+
+
+def _day(s: str | None) -> str:
+    return (s or "")[:10]
+
+
+def parse_events(raw: dict, region: str, n_overrides: dict, today: date) -> list[Event]:
+    out = []
+    for e in (raw or {}).get("events", []):
+        if e.get("regionCode") != region:
+            continue
+        start, end = _day(e.get("dateStart")), _day(e.get("dateEnd"))
+        t = today.isoformat()
+        status = UPCOMING if t < start else DONE if t > end else LIVE
+        code = e["code"]
+        out.append(Event(code=code, name=e.get("name", code), type_name=e.get("typeName", ""),
+                         region=region, start=start, end=end, status=status,
+                         n_spots=n_overrides.get(code)))
+    return out
+
+
+def parse_teams(pages: list[dict]) -> dict[int, tuple[str, str]]:
+    teams = {}
+    for page in pages:
+        for t in (page or {}).get("teams", []):
+            teams[t["teamNumber"]] = (t.get("nameShort") or "", t.get("homeRegion") or "")
+    return teams
+
+
+def parse_rankings(raw: dict) -> dict[int, int]:
+    return {r["teamNumber"]: r["rank"] for r in (raw or {}).get("rankings", []) if r.get("rank")}
+
+
+def quals_done(schedule_raw: dict, results_raw: dict) -> bool:
+    scheduled = len((schedule_raw or {}).get("schedule", []))
+    played = sum(1 for m in (results_raw or {}).get("matches", [])
+                 if m.get("scoreRedFinal") is not None)
+    return scheduled > 0 and played >= scheduled
+
+
+def parse_alliances(raw: dict) -> tuple[list[Alliance], dict[int, int]]:
+    """VERIFY: round-2 picks are assumed to be numbered A+1..2A in alliance order."""
+    rows = sorted((raw or {}).get("alliances", []), key=lambda a: a["number"])
+    n_all = len(rows)
+    alliances, sel = [], {}
+    for a in rows:
+        n = a["number"]
+        teams = [a.get("captain")]
+        sel[a.get("captain")] = 21 - n
+        for rnd in (1, 2, 3):
+            t = a.get(f"round{rnd}")
+            if t:
+                teams.append(t)
+                sel[t] = max(0, 21 - ((rnd - 1) * n_all + n))
+        alliances.append(Alliance(n, [t for t in teams if t]))
+    sel.pop(None, None)
+    return alliances, sel
+
+
+def playoff_results(raw: dict, alliances: list[Alliance]) -> list[tuple[int, int, int | None]]:
+    by_team = {t: a.number for a in alliances for t in a.teams}
+    out = []
+    matches = sorted((raw or {}).get("matches", []),
+                     key=lambda m: (m.get("actualStartTime") or "", m.get("series", 0),
+                                    m.get("matchNumber", 0)))
+    for m in matches:
+        red = blue = None
+        for t in m.get("teams", []):
+            num = by_team.get(t.get("teamNumber"))
+            if str(t.get("station", "")).lower().startswith("red"):
+                red = red or num
+            else:
+                blue = blue or num
+        rs, bs = m.get("scoreRedFinal"), m.get("scoreBlueFinal")
+        if red is None or blue is None or rs is None or bs is None:
+            continue
+        winner = red if rs > bs else blue if bs > rs else None
+        out.append((red, blue, winner))
+    return out
+
+
+def _award_key(name: str) -> str | None:
+    if "inspire" in name.lower():
+        return "Inspire"
+    for k in OTHER_AWARDS:
+        if k.lower() in name.lower():
+            return k
+    return None
+
+
+def parse_awards(raw: dict) -> tuple[list[AwardGiven], dict[str, list[int]], bool]:
+    """Returns (given, remaining, ceremony_done).
+
+    VERIFY (open question 3): the ceremony is treated as done once Inspire 1st is posted,
+    since it is announced last. Until then every unannounced place stays possible.
+    """
+    given, done = [], False
+    remaining = default_awards()
+    for a in (raw or {}).get("awards", []):
+        key = _award_key(a.get("name", ""))
+        place = a.get("series") or 1
+        team = a.get("teamNumber")
+        if key is None or not team or not 1 <= place <= 3:
+            continue
+        pts = (INSPIRE_POINTS if key == "Inspire" else OTHER_AWARD_POINTS)[place - 1]
+        given.append(AwardGiven(key, pts, team))
+        if pts in remaining[key]:
+            remaining[key].remove(pts)
+        if key == "Inspire" and place == 1:
+            done = True
+    if done:
+        remaining = {}
+    return given, remaining, done
+
+
+def parse_advancement(raw) -> set[int] | None:
+    """VERIFY: shape of v3 /seasons/{cmpYear}/events/{event}/advancement/from is unknown."""
+    if not raw:
+        return None
+    rows = raw if isinstance(raw, list) else (raw.get("advancement") or raw.get("teams") or [])
+    out = set()
+    for r in rows:
+        if not isinstance(r, dict):
+            continue
+        flag = r.get("advanced", r.get("isAdvancing", r.get("advancing")))
+        if flag and r.get("teamNumber"):
+            out.add(r["teamNumber"])
+    return out or None
+
+
+def event_state(e: Event, skip: dict, rankings_raw, qual_sched_raw, qual_results_raw,
+                alliances_raw, playoff_raw, awards_raw, advancement_raw,
+                rules: Rules) -> EventState:
+    ranks = parse_rankings(rankings_raw)
+    alliances, sel = parse_alliances(alliances_raw)
+    s = EventState(code=e.code, n_spots=e.n_spots or 0, teams=list(e.teams),
+                   num_alliances=len(alliances) or 4, skip=skip, qual_rank=ranks, rules=rules)
+    s.quals_final = bool(alliances) or quals_done(qual_sched_raw, qual_results_raw)
+    if alliances:
+        places = playoff_places([a.number for a in alliances],
+                                playoff_results(playoff_raw, alliances))
+        for a in alliances:
+            a.place = places.get(a.number)
+        s.alliances, s.selection_points = alliances, sel
+    s.awards_given, s.awards_remaining, _ = parse_awards(awards_raw)
+    s.official_advanced = parse_advancement(advancement_raw)
+    if e.status == DONE and s.official_advanced is None and e.advanced:
+        s.official_advanced = set(e.advanced)
+    return s
