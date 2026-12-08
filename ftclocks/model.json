@@ -1,0 +1,86 @@
+{
+  "pick_beta": 5.671875,
+  "playoff_gamma": 6.078125,
+  "inspire_s": 2.203125,
+  "inspire_p": 1.9375,
+  "other_s": 0.75,
+  "other_p": -0.015625,
+  "repeat": 0.0006429798443021044,
+  "alliances_by_size": [
+    [
+      0,
+      2
+    ],
+    [
+      13,
+      4
+    ],
+    [
+      21,
+      6
+    ],
+    [
+      29,
+      6
+    ]
+  ],
+  "award_places": [
+    [
+      0,
+      {
+        "Think": 1,
+        "Connect": 1,
+        "Innovate": 1,
+        "Control": 1,
+        "Motivate": 0,
+        "Design": 1,
+        "Sustain": 1,
+        "Reach": 1,
+        "Inspire": 1
+      }
+    ],
+    [
+      13,
+      {
+        "Think": 1,
+        "Connect": 1,
+        "Innovate": 1,
+        "Control": 1,
+        "Motivate": 0,
+        "Design": 1,
+        "Sustain": 1,
+        "Reach": 1,
+        "Inspire": 2
+      }
+    ],
+    [
+      21,
+      {
+        "Think": 2,
+        "Connect": 1,
+        "Innovate": 1,
+        "Control": 1,
+        "Motivate": 0,
+        "Design": 1,
+        "Sustain": 1,
+        "Reach": 1,
+        "Inspire": 3
+      }
+    ],
+    [
+      29,
+      {
+        "Think": 2,
+        "Connect": 2,
+        "Innovate": 2,
+        "Control": 2,
+        "Motivate": 0,
+        "Design": 2,
+        "Sustain": 2,
+        "Reach": 2,
+        "Inspire": 3
+      }
+    ]
+  ],
+  "fitted_on": "236 events from the 2025 season (every other event by date)"
+}

@@ -44,6 +44,22 @@ It follows the spec's lock test (sum of the N smallest needs > pool(N)) and elim
 
 `tests/test_safety.py` checks this by brute force, and a deliberately broken pool makes it fail.
 
+## Chance to advance (model estimate)
+
+"% of lock" is exact math. **"Chance"** is a guess: `ftclocks/chance.py` simulates the rest of the event 2,000 times and counts how often each contender takes a spot. Where the two disagree, the math wins (locked = 100%, eliminated = 0%).
+
+Each run plays out alliance selection (if not done), playoff finishes and every judged-award place not yet announced, then ranks contenders with slot passing. How strongly picks, playoffs and each award lean toward higher-ranked teams is fitted on last season:
+
+```bash
+python3 -m ftclocks.history --season 2025     # download finished 2025-26 events (~3,000 API calls, cached)
+python3 -m ftclocks.fit --season 2025         # fit on every other event -> ftclocks/model.json
+python3 -m ftclocks.calibrate --season 2025 --report docs/calibration.md   # check on the rest
+```
+
+[docs/calibration.md](docs/calibration.md) has the latest check: Brier scores against simple baselines, and a reliability table (of teams given about 70%, how many actually advanced). No chances are shown while qualification matches are still running, since the model needs final rankings.
+
+Limits: the API has nothing about judging (notebooks, interviews), so award odds come only from rank and playoff finish. Declined advancement slots are not modeled.
+
 ## Assumptions to check (all marked `VERIFY` in code)
 
 | Item | Where | Current assumption |

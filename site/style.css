@@ -87,3 +87,4 @@ td.team small { display: block; color: var(--muted); font-weight: 400; max-width
 
 .foot { max-width: 1100px; margin: 24px auto; padding: 0 16px; font-size: 13px; color: var(--muted); }
 .foot p { margin: 4px 0; }
+.chance { color: var(--muted); font-variant-numeric: tabular-nums; }

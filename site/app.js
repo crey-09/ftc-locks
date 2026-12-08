@@ -21,6 +21,8 @@ const pill = (s) => s ? `<span class="pill s-${esc(s)}">${esc(STATUS[s] || s)}</
 const num = (v) => (v === null || v === undefined ? "–" : esc(v));
 const pct = (p) => p === null || p === undefined ? "–"
   : `<span class="bar" title="${Math.round(p * 100)}% of lock"><i style="--p:${Math.min(100, p * 100)}%"></i>${Math.round(p * 100)}%</span>`;
+const chance = (p) => p === null || p === undefined ? "–"
+  : `<span class="chance" title="Model estimate, not a guarantee">${p >= 0.995 && p < 1 ? ">99" : p > 0 && p < 0.005 ? "<1" : Math.round(p * 100)}%</span>`;
 const teamLink = (n, name) => `<a href="#/team/${esc(n)}">${esc(n)}</a>${name ? `<small>${esc(name)}</small>` : ""}`;
 const fmtTime = (iso) => iso ? new Date(iso).toLocaleString([], { dateStyle: "medium", timeStyle: "short" }) : "";
 const fmtDate = (d) => d ? new Date(d + "T12:00:00").toLocaleDateString([], { month: "short", day: "numeric" }) : "";
@@ -127,8 +129,10 @@ async function event(season, code) {
       { h: "Max possible", f: (r) => num(r.max) },
       { h: "Status", l: 1, f: (r) => pill(r.status) },
       { h: "% of lock", l: 1, f: (r) => pct(r.lock_pct) },
+      { h: "Chance", f: (r) => chance(r.chance) },
     ], d.standings)}
-    <p class="explain">A team is locked when the points left at this event cannot lift ${num(d.n_spots)} other contenders to its guaranteed total. A tie counts as being passed.</p>`;
+    <p class="explain">A team is locked when the points left at this event cannot lift ${num(d.n_spots)} other contenders to its guaranteed total. A tie counts as being passed.</p>
+    <p class="explain"><b>Chance</b> is a model estimate, not a guarantee: the rest of the event simulated thousands of times, with playoff and judged-award odds learned from last season. Judging can't be seen in the data, so treat it as a rough guide. <a href="https://github.com/crey-09/ftc-locks/blob/main/docs/calibration.md">How accurate it was last season</a>.</p>`;
   document.title = `${d.code} · FTC Locks`;
   showUpdated(d.updated);
   return d.status === "live";
@@ -154,6 +158,7 @@ async function team(n) {
         <dt>Points those teams would need together</dt><dd>${num(f.need_sum)}</dd>
         <dt>Most points they could still get (pool)</dt><dd>${num(f.pool_n)}</dd>
         <dt>% of lock achieved</dt><dd>${pct(f.lock_pct)}</dd>
+        <dt>Chance to advance (model estimate)</dt><dd>${chance(f.chance)}</dd>
       </dl>
       <p class="explain">Locked once the points needed is more than the pool. Teams that cannot reach ${num(f.floor)} even with everything going their way are left out.</p></div>
       ${threats.length ? `<h2>Closest threats</h2>${table([
@@ -182,6 +187,7 @@ async function team(n) {
           : `<a href="#/event/${esc(d.season)}/${esc(e.code)}">${esc(e.name)}</a>` },
       { h: "Counts", l: 1, f: (e) => e.eligible ? "Yes" : "No" },
       { h: "Points", f: (e) => num(e.total) },
+      { h: "Chance", f: (e) => chance(e.chance) },
       { h: "Status", l: 1, f: (e) => pill(e.status) },
     ], d.events)}`;
   document.title = `Team ${d.number} · FTC Locks`;

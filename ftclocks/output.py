@@ -5,6 +5,7 @@ import json
 from datetime import datetime, timezone
 from pathlib import Path
 
+from .chance import chances
 from .engine import PHASE_LABELS, EventState, evaluate, phase, pool
 from .points import qual_points
 from .region import Event, TeamSeason
@@ -14,8 +15,10 @@ def now_iso() -> str:
     return datetime.now(timezone.utc).replace(microsecond=0).isoformat()
 
 
-def event_json(e: Event, s: EventState, season: int, names: dict[int, str]) -> dict:
+def event_json(e: Event, s: EventState, season: int, names: dict[int, str],
+               chance_runs: int = 2000) -> dict:
     res = evaluate(s)
+    ch = chances(s, runs=chance_runs) if chance_runs else None
     ph = phase(s)
     rows = []
     for t in s.teams:
@@ -30,6 +33,7 @@ def event_json(e: Event, s: EventState, season: int, names: dict[int, str]) -> d
                                if rank and not s.quals_final else None),
             "status": r.status,
             "lock_pct": None if r.lock_pct is None else round(r.lock_pct, 4),
+            "chance": None if not ch or t not in ch else round(ch[t], 3),
             "need_sum": r.need_sum,
             "threats": [dict(th, rank=s.qual_rank.get(th["team"]), name=names.get(th["team"], ""))
                         for th in r.threats],
@@ -57,6 +61,7 @@ def team_json(ts: TeamSeason, status: str, events: dict[str, Event],
             "status": row["status"] if row else None,
             "total": row["total"] if row else None,
             "lock_pct": row["lock_pct"] if row else None,
+            "chance": row.get("chance") if row else None,
         })
     focus = None
     order = ([c for c in ts.entry_events if events[c].status == "live"]
@@ -72,7 +77,8 @@ def team_json(ts: TeamSeason, status: str, events: dict[str, Event],
                 "phase_label": data["phase_label"], "n_spots": data["n_spots"],
                 "pool_n": data["pool_n"], "status": row["status"], "total": row["total"],
                 "floor": row["floor"], "max": row["max"], "need_sum": row["need_sum"],
-                "lock_pct": row["lock_pct"], "threats": row["threats"],
+                "lock_pct": row["lock_pct"], "chance": row.get("chance"),
+                "threats": row["threats"],
             })
         break
     return {
