@@ -48,6 +48,11 @@ class Params:
     alliances_by_size: list = field(default_factory=lambda: [[0, 2], [11, 4], [21, 6]])
     # [min_teams, {award: places}] rows, ascending: places usually given by event size
     award_places: list = field(default_factory=lambda: [[0, {n: 3 for n in AWARD_NAMES}]])
+    # season model: how well ranks at one event predict the next (correlation of
+    # rank normal scores), and advancing spots per registered team
+    rank_rho: float = 0.35
+    slots_ratio: float = 0.25
+    slots_ratio_by_region: dict = field(default_factory=dict)
     fitted_on: str = "defaults (not fitted)"
 
     @classmethod

@@ -14,7 +14,7 @@ from pathlib import Path
 from . import adapt
 from .api import FTCClient, MissingKey
 from .engine import Rules
-from .output import event_json, now_iso, team_json, write
+from .output import add_season_chances, event_json, now_iso, team_json, write
 from .region import DONE, LIVE, UPCOMING, region_summary, season_state, skip_map
 
 LIVE_CRON = "*/5 * * * *"
@@ -74,6 +74,7 @@ def build(cfg: dict, out: Path, client: FTCClient, schedule: str | None = None,
     names = {n: name for n, (name, _) in teams.items()}
 
     event_data: dict[str, dict] = {}
+    live_states = {}
     for e in events:
         path = out / "event" / str(season) / f"{e.code}.json"
         stale_ok = live_only and e.status == DONE and path.exists()
@@ -88,6 +89,8 @@ def build(cfg: dict, out: Path, client: FTCClient, schedule: str | None = None,
             g("alliances"), g("matches", tournamentLevel="playoff"), g("awards"),
             adv_raw.get(e.code), rules)
         data = event_json(e, s, season, names)
+        if e.status == LIVE and s.quals_final and s.official_advanced is None:
+            live_states[e.code] = s
         if not e.n_spots:
             print(f"warning: no N for {e.code} from the API; set it in config.json n_spots",
                   file=sys.stderr)
@@ -95,13 +98,15 @@ def build(cfg: dict, out: Path, client: FTCClient, schedule: str | None = None,
         write(path, data)
 
     summary = region_summary(events, state, region)
+    state_ch = add_season_chances(summary, events, state, region, event_data, live_states)
     write(out / "region" / f"{region}.json", dict(
         code=region, name=cfg.get("region_name", region), season=season,
         live=[e.code for e in live], updated=now_iso(), **summary))
     for ts in state.values():
         if ts.home_region == region or ts.entry_events:
             write(out / "team" / f"{ts.number}.json",
-                  team_json(ts, ts.status(by_code), by_code, event_data, season))
+                  team_json(ts, ts.status(by_code), by_code, event_data, season,
+                            state_ch.get(ts.number)))
     write(out / "meta.json", {
         "updated": now_iso(), "season": season, "demo": False,
         "regions": [{"code": region, "name": cfg.get("region_name", region)}],

@@ -58,6 +58,8 @@ python3 -m ftclocks.calibrate --season 2025 --report docs/calibration.md   # che
 
 [docs/calibration.md](docs/calibration.md) has the latest check: Brier scores against simple baselines, and a reliability table (of teams given about 70%, how many actually advanced). No chances are shown while qualification matches are still running, since the model needs final rankings.
 
+**Chance to make State** (region page, team page): `ftclocks/season.py` plays out every remaining entry-level event in the region in date order, 1,000 times. Teams that advance early are skipped at their later events. Each team's strength comes from its rank normal scores at events so far this season, shrunk toward average (ranks at one event correlate only about 0.37 with the next). Events with no posted N use an estimate from this season's spots per registered team in the region (shown as "~6"). The season check in docs/calibration.md is calibrated through the middle of the range but overconfident above about 80%.
+
 Limits: the API has nothing about judging (notebooks, interviews), so award odds come only from rank and playoff finish. Declined advancement slots are not modeled.
 
 ## Assumptions to check (all marked `VERIFY` in code)

@@ -79,6 +79,82 @@ def report(results, n_events, p: Params) -> str:
     return "\n".join(lines) + "\n"
 
 
+SEASON_POINTS = [("start", "Season start"), ("half", "Halfway through the region's events")]
+
+
+def evaluate_regions(records, p: Params, runs: int, limit: int | None = None):
+    """Season-level check: chance to advance from any event in the region."""
+    from collections import defaultdict
+    from .region import DONE, UPCOMING, Event, season_state
+    from .season import season_chances
+    by_region = defaultdict(list)
+    for r in records:
+        by_region[r["region"]].append(r)
+    regions = [k for k, v in sorted(by_region.items()) if len(v) >= 2]
+    regions = regions[:limit] if limit else regions
+    results = {k: [] for k, _ in SEASON_POINTS}
+    for i, region in enumerate(regions, 1):
+        recs = sorted(by_region[region], key=lambda r: (r["start"], r["code"]))
+        teams = {}
+        for r in recs:
+            for t, home in r["home"].items():
+                teams.setdefault(int(t), ("", home))
+        truth = set()
+        for r in recs:
+            truth |= set(r["advanced"])
+        dates = sorted(r["start"] for r in recs)
+        cut = dates[len(dates) // 2]
+        for point, _ in SEASON_POINTS:
+            events, ranks_so_far = [], {}
+            for r in recs:
+                done = point == "half" and r["start"] < cut
+                ranked = sorted(int(t) for t in r["ranks"])
+                events.append(Event(r["code"], r["code"], r["type"], region, r["start"],
+                                    r["start"], DONE if done else UPCOMING, r["slots"], ranked,
+                                    r["advanced"] if done else None))
+                if done:
+                    ranks_so_far[r["code"]] = {int(t): k for t, k in r["ranks"].items()}
+            state = season_state(events, teams, region)
+            ch = season_chances(events, state, region, ranks_so_far, p, runs=runs, seed=i)
+            for t, c in ch.items():
+                ts = state[t]
+                if not ts.entry_events:
+                    continue  # never played in the region
+                if point == "half" and (ts.advanced_from or c in (0.0, 1.0)):
+                    continue  # already decided by the halfway point
+                results[point].append((c, 1.0 if t in truth else 0.0))
+        if i % 10 == 0:
+            print(f"  {i}/{len(regions)} regions", file=sys.stderr, flush=True)
+    return results, len(regions)
+
+
+def season_report(results, n_regions) -> str:
+    lines = ["", "# Season-level check: chance to make the regional championship", "",
+             f"Every region with 2+ entry-level events last season ({n_regions} regions), "
+             "predicted from two points in the season and compared with who actually advanced. "
+             "Halfway counts only teams not yet decided. Note: the award and playoff weights were "
+             "fitted on half of these events, so this check is not fully held out.", "",
+             "| When | Teams | Model Brier | Base rate Brier |", "|---|---|---|---|"]
+    for point, label in SEASON_POINTS:
+        pairs = results[point]
+        if not pairs:
+            continue
+        rate = sum(y for _, y in pairs) / len(pairs)
+        lines.append(f"| {label} | {len(pairs)} | {brier(pairs):.3f} | "
+                     f"{brier([(rate, y) for _, y in pairs]):.3f} |")
+    for point, label in SEASON_POINTS:
+        pairs = results[point]
+        lines += ["", f"## Reliability: {label}", "",
+                  "| Model said | Teams | Average chance | Actually advanced |", "|---|---|---|---|"]
+        for lo, hi in zip(BINS, BINS[1:]):
+            got = [(q, y) for q, y in pairs if lo <= q < hi]
+            if got:
+                lines.append(f"| {lo:.0%}–{min(hi, 1):.0%} | {len(got)} | "
+                             f"{sum(q for q, _ in got) / len(got):.1%} | "
+                             f"{sum(y for _, y in got) / len(got):.1%} |")
+    return "\n".join(lines) + "\n"
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -86,10 +162,14 @@ def main(argv=None) -> int:
     ap.add_argument("--runs", type=int, default=300)
     ap.add_argument("--limit", type=int)
     ap.add_argument("--report")
+    ap.add_argument("--season-runs", type=int, default=200)
     args = ap.parse_args(argv)
     p = Params.load()
-    results, n = evaluate_season(load_history(args.season), p, args.runs, args.limit)
+    records = load_history(args.season)
+    results, n = evaluate_season(records, p, args.runs, args.limit)
     text = report(results, n, p)
+    sres, nreg = evaluate_regions(records, p, args.season_runs, args.limit)
+    text += season_report(sres, nreg)
     print(text)
     if args.report:
         Path(args.report).parent.mkdir(parents=True, exist_ok=True)

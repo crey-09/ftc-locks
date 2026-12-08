@@ -46,3 +46,36 @@ Brier score: mean squared error of the chance (0 is perfect; lower is better).
 | 60%–80% | 141 | 70.3% | 68.8% |
 | 80%–95% | 132 | 88.1% | 86.4% |
 | 95%–100% | 757 | 99.5% | 99.1% |
+
+# Season-level check: chance to make the regional championship
+
+Every region with 2+ entry-level events last season (61 regions), predicted from two points in the season and compared with who actually advanced. Halfway counts only teams not yet decided. Note: the award and playoff weights were fitted on half of these events, so this check is not fully held out.
+
+| When | Teams | Model Brier | Base rate Brier |
+|---|---|---|---|
+| Season start | 7037 | 0.198 | 0.228 |
+| Halfway through the region's events | 4649 | 0.190 | 0.211 |
+
+## Reliability: Season start
+
+| Model said | Teams | Average chance | Actually advanced |
+|---|---|---|---|
+| 0%–5% | 5 | 3.6% | 0.0% |
+| 5%–20% | 1164 | 15.3% | 13.7% |
+| 20%–40% | 3617 | 29.5% | 29.4% |
+| 40%–60% | 1690 | 47.9% | 48.8% |
+| 60%–80% | 374 | 67.3% | 70.6% |
+| 80%–95% | 91 | 87.3% | 74.7% |
+| 95%–100% | 96 | 99.4% | 94.8% |
+
+## Reliability: Halfway through the region's events
+
+| Model said | Teams | Average chance | Actually advanced |
+|---|---|---|---|
+| 0%–5% | 17 | 3.7% | 17.6% |
+| 5%–20% | 1317 | 14.5% | 16.1% |
+| 20%–40% | 2209 | 28.8% | 28.2% |
+| 40%–60% | 861 | 47.7% | 45.6% |
+| 60%–80% | 189 | 67.4% | 70.4% |
+| 80%–95% | 27 | 88.8% | 59.3% |
+| 95%–100% | 29 | 99.3% | 96.6% |

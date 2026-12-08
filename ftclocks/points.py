@@ -5,6 +5,7 @@ engine is trusted.
 """
 from __future__ import annotations
 
+from functools import lru_cache
 from math import ceil, sqrt
 from statistics import NormalDist
 
@@ -28,6 +29,7 @@ def _erfinv(y: float) -> float:
     return NormalDist().inv_cdf((y + 1) / 2) / sqrt(2)
 
 
+@lru_cache(maxsize=None)
 def qual_points(rank: int, n_teams: int) -> int:
     """Qualification-rank advancement points for `rank` (1-based) among `n_teams`."""
     if n_teams < 1 or not 1 <= rank <= n_teams:

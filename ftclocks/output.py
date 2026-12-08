@@ -48,8 +48,53 @@ def event_json(e: Event, s: EventState, season: int, names: dict[int, str],
     }
 
 
+def by_code_status(events: list[Event], code: str) -> str | None:
+    return next((e.status for e in events if e.code == code), None)
+
+
+def add_season_chances(summary: dict, events: list[Event], state: dict[int, TeamSeason],
+                       region: str, event_data: dict[str, dict],
+                       live_states: dict[str, EventState] | None = None,
+                       runs: int = 1000) -> dict[int, float]:
+    """Annotate a region summary with each team's chance to make the state championship."""
+    from .chance import Params
+    from .season import estimate_n, season_chances
+    p = Params.load()
+    ranks_so_far = {}
+    for code, data in event_data.items():
+        if data.get("phase") not in (None, "quals"):
+            ranks_so_far[code] = {r["team"]: r["rank"] for r in data["standings"] if r["rank"]}
+    ch = season_chances(events, state, region, ranks_so_far, p, live_states, runs=runs)
+    # The lock math settles some teams before FIRST posts results.
+    status_at = {}
+    for code, data in event_data.items():
+        if by_code_status(events, code) != "done":
+            for r in data["standings"]:
+                status_at[(r["team"], code)] = r["status"]
+    for t in ch:
+        ts = state.get(t)
+        if not ts or ts.advanced_from:
+            continue
+        left = ts.remaining({e.code: e for e in events})
+        if any(status_at.get((t, c)) == "locked" for c in left):
+            ch[t] = 1.0
+        elif left and all(status_at.get((t, c)) == "eliminated" for c in left):
+            ch[t] = 0.0
+    by_code = {e.code: e for e in events}
+    for row in summary["events"]:
+        e = by_code[row["code"]]
+        row["n_est"] = None if e.n_spots else estimate_n(e, events, p, region)
+    for row in summary["teams"]:
+        row["chance"] = None if ch.get(row["number"]) is None else round(ch[row["number"]], 3)
+    left = [r for r in summary["events"] if r["status"] != "done"]
+    summary["summary"]["spots_left_est"] = sum((r["n_spots"] or r["n_est"] or 0) for r in left)
+    summary["summary"]["season_model"] = p.fitted_on
+    return ch
+
+
 def team_json(ts: TeamSeason, status: str, events: dict[str, Event],
-              event_data: dict[str, dict], season: int) -> dict:
+              event_data: dict[str, dict], season: int,
+              state_chance: float | None = None) -> dict:
     played = []
     for code in ts.entry_events:
         e = events[code]
@@ -84,6 +129,7 @@ def team_json(ts: TeamSeason, status: str, events: dict[str, Event],
     return {
         "number": ts.number, "name": ts.name, "home_region": ts.home_region, "season": season,
         "status": status, "advanced_from": ts.advanced_from,
+        "state_chance": None if state_chance is None else round(state_chance, 3),
         "events_used": min(len(ts.entry_events), 3), "events": played,
         "remaining_events": ts.remaining(events), "focus": focus, "updated": now_iso(),
     }

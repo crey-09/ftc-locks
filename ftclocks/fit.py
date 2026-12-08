@@ -222,6 +222,27 @@ def size_tables(train):
     return alliances_by_size, award_places
 
 
+def season_tables(train):
+    """Rank consistency between a team's events, and spots per registered team."""
+    import statistics
+    from .season import q_score
+    seq = defaultdict(list)
+    for r in sorted(train, key=lambda r: r["start"]):
+        n = len(r["ranks"])
+        for t, rk in r["ranks"].items():
+            seq[t].append(q_score(rk, n))
+    pairs = [(s[i], s[j]) for s in seq.values() for i in range(len(s))
+             for j in range(i + 1, len(s))]
+    rho = statistics.correlation(*zip(*pairs)) if len(pairs) > 10 else 0.35
+    by_region = defaultdict(lambda: [0, 0])
+    for r in train:
+        by_region[r["region"]][0] += r["slots"]
+        by_region[r["region"]][1] += len(r["ranks"])
+    total = [sum(v[i] for v in by_region.values()) for i in (0, 1)]
+    return (round(rho, 4), round(total[0] / total[1], 4),
+            {k: round(a / b, 4) for k, (a, b) in sorted(by_region.items()) if b})
+
+
 def fit(records: list[dict], season: int) -> Params:
     train, _ = split(records)
     p = Params()
@@ -234,6 +255,7 @@ def fit(records: list[dict], season: int) -> Params:
     p.inspire_s, p.inspire_p, p.other_s, p.other_p = x[:4]
     p.repeat = math.exp(x[4])
     p.alliances_by_size, p.award_places = size_tables(train)
+    p.rank_rho, p.slots_ratio, p.slots_ratio_by_region = season_tables(train)
     p.fitted_on = f"{len(train)} events from the {season} season (every other event by date)"
     return p
 
@@ -247,7 +269,7 @@ def main(argv=None) -> int:
     p = fit(records, args.season)
     p.save()
     for k in ("pick_beta", "playoff_gamma", "inspire_s", "inspire_p", "other_s", "other_p",
-              "repeat"):
+              "repeat", "rank_rho", "slots_ratio"):
         print(f"{k:14s} {getattr(p, k):.3f}")
     print("alliances by size:", p.alliances_by_size)
     print("award places by size:", p.award_places)

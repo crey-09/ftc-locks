@@ -12,7 +12,7 @@ from datetime import date, timedelta
 from pathlib import Path
 
 from .engine import Alliance, AwardGiven, EventState, Rules
-from .output import event_json, now_iso, team_json, write
+from .output import add_season_chances, event_json, now_iso, team_json, write
 from .points import (INSPIRE_POINTS, OTHER_AWARD_POINTS, OTHER_AWARDS, default_awards,
                      playoff_value, qual_points, selection_values)
 from .region import DONE, LIVE, UPCOMING, Event, region_summary, season_state, skip_map
@@ -106,19 +106,23 @@ def main(out: str = "site/data") -> int:
     state = season_state(events, teams, REGION)
 
     event_data = {"DEMOQ1": event_json(events[0], s1, SEASON, names)}
+    live_states = {}
     for e, stage in ((events[1], "playoffs"), (events[2], "awards")):
         s = _event_state(e, skip_map(e, state), rng, stage)
         event_data[e.code] = event_json(e, s, SEASON, names)
+        live_states[e.code] = s
     for code, data in event_data.items():
         write(out_dir / "event" / str(SEASON) / f"{code}.json", data)
 
     summary = region_summary(events, state, REGION)
+    state_ch = add_season_chances(summary, events, state, REGION, event_data, live_states)
     write(out_dir / "region" / f"{REGION}.json", dict(
         code=REGION, name="Demo Region", season=SEASON, live=["DEMOQ2", "DEMOQ3"],
         updated=now_iso(), **summary))
     for ts in state.values():
         write(out_dir / "team" / f"{ts.number}.json",
-              team_json(ts, ts.status(by_code), by_code, event_data, SEASON))
+              team_json(ts, ts.status(by_code), by_code, event_data, SEASON,
+                        state_ch.get(ts.number)))
     write(out_dir / "meta.json", {
         "updated": now_iso(), "season": SEASON, "demo": True,
         "regions": [{"code": REGION, "name": "Demo Region"}],

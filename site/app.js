@@ -78,7 +78,7 @@ async function region(code) {
     <div class="stats">
       <div class="stat"><b>${num(s.spots_total)}</b><span>Spots this season</span></div>
       <div class="stat"><b>${num(s.spots_filled)}</b><span>Spots filled</span></div>
-      <div class="stat"><b>${num(s.spots_left)}</b><span>Spots left</span></div>
+      <div class="stat"><b>${s.spots_left_est > s.spots_left ? "~" + esc(s.spots_left_est) : num(s.spots_left)}</b><span>Spots left${s.spots_left_est > s.spots_left ? " (some estimated)" : ""}</span></div>
       <div class="stat"><b>${num(s.in_play)}</b><span>Eligible teams not yet advanced</span></div>
       <div class="stat"><b>${num(s.out_of_chances)}</b><span>Out of chances</span></div>
     </div>
@@ -89,7 +89,8 @@ async function region(code) {
       { h: "Event", l: 1, f: (e) => (e.status === "upcoming" ? esc(e.name)
           : `<a href="#/event/${esc(d.season)}/${esc(e.code)}">${esc(e.name)}</a>`)
           + (e.status === "live" ? ' <span class="live">Live</span>' : "") },
-      { h: "Spots", f: (e) => num(e.n_spots) },
+      { h: "Spots", f: (e) => e.n_spots != null ? num(e.n_spots)
+          : e.n_est != null ? `<span class="muted" title="Estimated: not posted yet">~${esc(e.n_est)}</span>` : "–" },
       { h: "Registered", f: (e) => num(e.registered) },
       { h: "Contenders", f: (e) => num(e.contenders) },
       { h: "Already adv.", f: (e) => num(e.already_advanced) },
@@ -97,13 +98,15 @@ async function region(code) {
       { h: "Advanced", f: (e) => e.status === "done" ? num(e.advanced) : "–" },
     ], evRows)}
     <h2>Teams</h2>
+    <p class="explain"><b>Chance to make State</b> plays out every remaining qualifier in date order, thousands of times, with each team's strength estimated from its results so far. It's a model estimate, not a guarantee, and it is least reliable for the very highest chances. <a href="https://github.com/crey-09/ftc-locks/blob/main/docs/calibration.md#season-level-check-chance-to-make-the-regional-championship">How accurate it was last season</a>.</p>
     ${table([
       { h: "Team", l: 1, cls: "team", f: (t) => teamLink(t.number, t.name) },
+      { h: "Chance to make State", f: (t) => chance(t.chance) },
       { h: "Status", l: 1, f: (t) => pill(t.status) },
       { h: "Events used", f: (t) => `${num(t.events_used)} / 3` },
       { h: "Advanced from", l: 1, f: (t) => esc(t.advanced_from || "–") },
       { h: "Remaining eligible", l: 1, f: (t) => esc(t.remaining_events.join(", ") || "–") },
-    ], d.teams)}`;
+    ], [...d.teams].sort((a, b) => (b.chance ?? -1) - (a.chance ?? -1) || a.number - b.number))}`;
   document.title = `${d.name} · FTC Locks`;
   showUpdated(d.updated);
   return d.live && d.live.length;
@@ -178,6 +181,7 @@ async function team(n) {
     <div class="stats">
       <div class="stat"><b>${num(d.events_used)} / 3</b><span>Entry-level events used</span></div>
       <div class="stat"><b>${num(d.remaining_events.length)}</b><span>Eligible events left</span></div>
+      <div class="stat"><b>${chance(d.state_chance)}</b><span>Chance to make State (model estimate)</span></div>
     </div>
     ${math}
     <h2>Season</h2>
