@@ -8,6 +8,7 @@ from __future__ import annotations
 import argparse
 import json
 import sys
+import urllib.error
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
@@ -34,6 +35,29 @@ def fetch_all_pages(client: FTCClient, path: str, params: dict) -> list[dict]:
         page += 1
 
 
+_v3_refused = False
+
+
+def fetch_advancement(client: FTCClient, season: int, code: str):
+    """Official advancement from API v3, or None if v3 refuses this key.
+
+    v3 numbers seasons by Championship year (BIOBUZZ 2026 -> 2027). A 401/403 is
+    reported once and the build carries on without official results.
+    """
+    global _v3_refused
+    if _v3_refused:
+        return None
+    try:
+        return client.get(f"seasons/{season + 1}/events/{code}/advancement/from", base=BASE_V3)
+    except urllib.error.HTTPError as err:
+        if err.code in (401, 403):
+            _v3_refused = True
+            print(f"warning: API v3 refused this key ({err.code}); continuing without "
+                  "official advancement results.", file=sys.stderr)
+            return None
+        raise
+
+
 def build(cfg: dict, out: Path, client: FTCClient, schedule: str | None = None,
           today: date | None = None) -> bool:
     # Event dates are local; US time zones are behind UTC, so judge "today" a few hours back.
@@ -57,8 +81,7 @@ def build(cfg: dict, out: Path, client: FTCClient, schedule: str | None = None,
     adv_raw = {}
     for e in events:
         if e.status != UPCOMING:
-            adv_raw[e.code] = client.get(
-                f"seasons/{season + 1}/events/{e.code}/advancement/from", base=BASE_V3)
+            adv_raw[e.code] = fetch_advancement(client, season, e.code)
             e.advanced = sorted(adapt.parse_advancement(adv_raw[e.code]) or []) or None
 
     state = season_state(events, teams, region)

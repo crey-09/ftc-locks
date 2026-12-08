@@ -16,8 +16,8 @@ from datetime import date
 from pathlib import Path
 
 from . import adapt
-from .api import BASE_V3, FTCClient, MissingKey
-from .build import fetch_all_pages, load_config
+from .api import FTCClient, MissingKey
+from .build import fetch_advancement, fetch_all_pages, load_config
 from .engine import ELIMINATED, LOCKED, Rules, evaluate
 from .playoffs import playoff_places
 from .points import default_awards
@@ -77,8 +77,8 @@ def main(argv=None) -> int:
         found = adapt.parse_teams(fetch_all_pages(client, f"{season}/teams", {"eventCode": e.code}))
         e.teams, _ = sorted(found), teams.update(found)
         if e.status == DONE:
-            e.advanced = sorted(adapt.parse_advancement(client.get(
-                f"seasons/{season + 1}/events/{e.code}/advancement/from", base=BASE_V3)) or [])
+            e.advanced = sorted(adapt.parse_advancement(
+                fetch_advancement(client, season, e.code)) or [])
     state = season_state(events, teams, region)
     errors, checked = [], 0
     for e in events:
