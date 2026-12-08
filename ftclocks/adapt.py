@@ -8,7 +8,7 @@ from __future__ import annotations
 from datetime import date
 
 from .engine import Alliance, AwardGiven, EventState, Rules
-from .playoffs import playoff_places
+from .playoffs import apply_winner, playoff_places
 from .points import (INSPIRE_POINTS, OTHER_AWARD_POINTS, OTHER_AWARDS, default_awards)
 from .region import DONE, LIVE, UPCOMING, Event
 
@@ -51,6 +51,13 @@ def quals_done(schedule_raw: dict, results_raw: dict) -> bool:
     return scheduled > 0 and played >= scheduled
 
 
+def _team_no(v) -> int | None:
+    """Alliance slots are team objects ({"teamNumber": ...}) in the v2 API; accept bare ints too."""
+    if isinstance(v, dict):
+        return v.get("teamNumber")
+    return v or None
+
+
 def parse_alliances(raw: dict) -> tuple[list[Alliance], dict[int, int]]:
     """VERIFY: round-2 picks are assumed to be numbered A+1..2A in alliance order."""
     rows = sorted((raw or {}).get("alliances", []), key=lambda a: a["number"])
@@ -58,15 +65,17 @@ def parse_alliances(raw: dict) -> tuple[list[Alliance], dict[int, int]]:
     alliances, sel = [], {}
     for a in rows:
         n = a["number"]
-        teams = [a.get("captain")]
-        sel[a.get("captain")] = 21 - n
+        captain = _team_no(a.get("captain"))
+        teams = []
+        if captain:
+            teams.append(captain)
+            sel[captain] = 21 - n
         for rnd in (1, 2, 3):
-            t = a.get(f"round{rnd}")
+            t = _team_no(a.get(f"round{rnd}"))
             if t:
                 teams.append(t)
                 sel[t] = max(0, 21 - ((rnd - 1) * n_all + n))
-        alliances.append(Alliance(n, [t for t in teams if t]))
-    sel.pop(None, None)
+        alliances.append(Alliance(n, teams))
     return alliances, sel
 
 
@@ -126,6 +135,20 @@ def parse_awards(raw: dict) -> tuple[list[AwardGiven], dict[str, list[int]], boo
     return given, remaining, done
 
 
+def alliance_award_captains(raw: dict) -> tuple[int | None, int | None]:
+    """Captains named in the Winning / Finalist Alliance awards, if posted."""
+    win = fin = None
+    for a in (raw or {}).get("awards", []):
+        name = (a.get("name") or "").lower()
+        if "captain" not in name:
+            continue
+        if name.startswith("winning alliance"):
+            win = a.get("teamNumber")
+        elif name.startswith("finalist alliance"):
+            fin = a.get("teamNumber")
+    return win, fin
+
+
 def parse_advancement(raw) -> set[int] | None:
     """VERIFY: shape of v3 /seasons/{cmpYear}/events/{event}/advancement/from is unknown."""
     if not raw:
@@ -152,6 +175,9 @@ def event_state(e: Event, skip: dict, rankings_raw, qual_sched_raw, qual_results
     if alliances:
         places = playoff_places([a.number for a in alliances],
                                 playoff_results(playoff_raw, alliances))
+        by_team = {t: a.number for a in alliances for t in a.teams}
+        win, fin = alliance_award_captains(awards_raw)
+        places = apply_winner(places, by_team.get(win), by_team.get(fin))
         for a in alliances:
             a.place = places.get(a.number)
         s.alliances, s.selection_points = alliances, sel

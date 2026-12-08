@@ -1,7 +1,7 @@
 import unittest
 
 from ftclocks.engine import ALREADY_ADVANCED, NOT_ELIGIBLE
-from ftclocks.playoffs import playoff_places
+from ftclocks.playoffs import apply_winner, playoff_places
 from ftclocks.region import DONE, UPCOMING, Event, region_summary, season_state, skip_map
 
 
@@ -10,13 +10,26 @@ class PlayoffsTest(unittest.TestCase):
         m = [(1, 4, 1), (2, 3, 2),      # upper round 1
              (4, 3, 3),                 # lower: 4 out (2 losses) -> 4th
              (1, 2, 1),                 # upper final
-             (3, 2, 2),                 # lower final: 3 out -> 3rd
-             (1, 2, 2), (1, 2, 1)]      # finals: 1 wins 2 of 3... not yet
+             (3, 2, 2)]                 # lower final: 3 out -> 3rd
         places = playoff_places([1, 2, 3, 4], m)
         self.assertEqual((places[4], places[3]), (4, 3))
+        # Lower-bracket alliance wins a final: format unknown, so stay open.
+        places = playoff_places([1, 2, 3, 4], m + [(1, 2, 2)])
         self.assertIsNone(places[1])
-        places = playoff_places([1, 2, 3, 4], m + [(1, 2, 1)])
-        self.assertEqual((places[1], places[2]), (1, 2))
+        places = playoff_places([1, 2, 3, 4], m + [(1, 2, 2), (1, 2, 2)])
+        self.assertEqual((places[2], places[1]), (1, 2))
+
+    def test_real_six_alliance_event(self):
+        # USINWEQ1 (Dec 5, 2026), alliance numbers only. One tie, one final match.
+        m = [(4, 5, 5), (3, 6, 6), (1, 5, 5), (2, 6, 2), (1, 3, 3), (6, 4, 6),
+             (5, 2, None), (5, 2, 2), (6, 3, 3), (5, 3, 5), (2, 5, 2)]
+        places = playoff_places([1, 2, 3, 4, 5, 6], m)
+        self.assertEqual([places[a] for a in (2, 5, 3, 6)], [1, 2, 3, 4])
+        self.assertEqual({places[1], places[4]}, {5, 6})
+
+    def test_alliance_awards_settle_finals(self):
+        places = apply_winner({1: None, 2: None, 3: 3}, 2, 1)
+        self.assertEqual((places[2], places[1]), (1, 2))
 
     def test_ties_ignored(self):
         self.assertEqual(playoff_places([1, 2], [(1, 2, None)]), {1: None, 2: None})

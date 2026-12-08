@@ -18,7 +18,10 @@ PLAYOFF_POINTS = {1: 40, 2: 20, 3: 10, 4: 5}
 INSPIRE_POINTS = [60, 30, 15]
 OTHER_AWARD_POINTS = [12, 6, 3]
 # Points-eligible judged awards (A211). VERIFY the list for this season.
-OTHER_AWARDS = ["Think", "Connect", "Innovate", "Control", "Motivate", "Design"]
+# Sustain and Reach appear in real 2026 results; Motivate did not, but listing an
+# award that never comes only makes the engine more cautious, never wrong.
+OTHER_AWARDS = ["Think", "Connect", "Innovate", "Control", "Motivate", "Design",
+                "Sustain", "Reach"]
 
 
 def _erfinv(y: float) -> float:
